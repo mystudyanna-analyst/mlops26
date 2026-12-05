@@ -4,7 +4,7 @@
 
 ## Данные
 
-Подготовленный CSV хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/listings.csv`. Целевая переменная — `price` (цена предложения). Выборки для обучения и оценки разделяются по `listing_id`, чтобы одно объявление не попало в обе выборки.
+Подготовленный CSV хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/train.csv`. Целевая переменная — `price` (цена предложения). Выборки для обучения и оценки разделяются по `listing_id`, чтобы одно объявление не попало в обе выборки.
 
 Рабочий процесс: чтение CSV → очистка и разделение выборок → обучение и оценка sklearn Pipeline → сохранение `model.pkl` → передача модели через Docker volume в FastAPI → прогноз через `POST /predict`.
 
@@ -61,6 +61,11 @@ cp .env.example .env
 ## Запуск
 
 Команды подготовки окружения приведены выше. Команды установки зависимостей, обучения модели и запуска FastAPI, Docker и Streamlit добавляются вместе с реализацией соответствующих этапов.
+
+```bash
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe .\src\mlops26\s3_data.py
+```
 
 ## Работа с ветками
 
