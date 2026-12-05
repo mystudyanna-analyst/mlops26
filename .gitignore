@@ -1,0 +1,36 @@
+# Окружения Python
+.venv/
+venv/
+env/
+
+# Кэш Python, тестов и ноутбуков
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# Локальные настройки и секреты
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+/.streamlit/secrets.toml
+
+# Данные и результаты обучения
+/data/
+/artifacts/
+model.pkl
+
+# Временные файлы и журналы
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
