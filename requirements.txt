@@ -1,3 +1,4 @@
 boto3
 pandas
 python-dotenv
+scikit-learn>=1.4
