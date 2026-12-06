@@ -9,5 +9,19 @@ services:
       - model_artifacts:/artifacts
     restart: "no"
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      additional_contexts:
+        train_image: service:train
+    depends_on:
+      train:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - model_artifacts:/artifacts:ro
+
 volumes:
   model_artifacts:
