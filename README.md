@@ -14,8 +14,11 @@
 | --- | --- |
 | `README.md` | Описание проекта и инструкции по запуску |
 | `.gitignore` | Исключения для локальных файлов |
+| `.dockerignore` | Исключения из контекста сборки Docker |
 | `.env.example` | Шаблон параметров подключения к S3 |
 | `src/mlops26/` | Загрузка данных, подготовка признаков и обучение модели |
+| `Dockerfile.train` | Образ для пакетного обучения |
+| `compose.yaml` | Сервис обучения и общий том для модели |
 | `api/` | Сервис FastAPI |
 | `tests/` | Тесты подготовки данных, модели и API |
 | `.github/workflows/` | Автоматические проверки GitHub Actions |
@@ -51,7 +54,7 @@ cp .env.example .env
 | --- | --- |
 | `S3_ENDPOINT_URL` | `https://storage.yandexcloud.net` |
 | `S3_BUCKET` | `mlops26-course-bucket` |
-| `S3_KEY` | `prepared/listings.csv` |
+| `S3_KEY` | `prepared/train.csv` |
 | `AWS_DEFAULT_REGION` | `ru-central1` |
 | `AWS_ACCESS_KEY_ID` | Идентификатор ключа доступа для чтения объекта |
 | `AWS_SECRET_ACCESS_KEY` | Секретный ключ доступа |
@@ -60,11 +63,30 @@ cp .env.example .env
 
 ## Запуск
 
-Команды подготовки окружения приведены выше. Команды установки зависимостей, обучения модели и запуска FastAPI, Docker и Streamlit добавляются вместе с реализацией соответствующих этапов.
+### Локальная проверка чтения S3
 
-```bash
+```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe .\src\mlops26\s3_data.py
+```
+
+### Пакетное обучение в Docker
+
+Запустите Docker Desktop с Linux-контейнерами и откройте PowerShell в корне проекта. Заполните локальный `.env` по шаблону `.env.example`. Compose передаёт эти переменные сервису `train` при запуске. Файл `.env` исключён из Git и из контекста сборки Docker.
+
+```powershell
+docker compose config --quiet
+docker compose up --build --exit-code-from train train
+$LASTEXITCODE
+docker compose ps -a train
+```
+
+Сервис выполняет `src/mlops26/train.py`: читает CSV из S3, проводит предобработку, сравнивает модели, оценивает победителя на test и сохраняет `/artifacts/model.pkl`. При успешном завершении PowerShell выводит код `0`, а `docker compose ps -a train` показывает `Exited (0)`.
+
+Артефакт сохраняется в именованном томе `model_artifacts`. Проверка наличия файла в томе без повторного обучения:
+
+```powershell
+docker compose run --rm --no-deps train python -c "from pathlib import Path; p = Path('/artifacts/model.pkl'); assert p.is_file() and p.stat().st_size > 0; print(p)"
 ```
 
 ## Работа с ветками
