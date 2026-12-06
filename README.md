@@ -122,6 +122,12 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/predict" -Method Post `
 
 Ответ содержит числовое поле `prediction`. Передавайте все десять полей с признаками. Для пропущенного значения используйте JSON `null`, в PowerShell это `$null`. Схема запроса доступна по адресу `http://127.0.0.1:8000/docs`.
 
+#### Проверка в Docker Desktop
+
+В журналах видны сохранение `model.pkl`, запуск API и ответ `200 OK` на `POST /predict`.
+
+![Журналы обучения и успешного запроса POST /predict в Docker Desktop](https://github.com/user-attachments/assets/41c634f6-4c17-4c5f-874e-89011daad014)
+
 ## Работа с ветками
 
 Ветка по умолчанию — `main`. Каждый этап выполняется в отдельной ветке и оформляется отдельным Pull Request в `main`.
