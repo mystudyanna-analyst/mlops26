@@ -18,7 +18,8 @@
 | `.env.example` | Шаблон параметров подключения к S3 |
 | `src/mlops26/` | Загрузка данных, подготовка признаков и обучение модели |
 | `Dockerfile.train` | Образ для пакетного обучения |
-| `compose.yaml` | Сервис обучения и общий том для модели |
+| `Dockerfile.api` | Образ FastAPI с теми же версиями библиотек для Pipeline |
+| `compose.yaml` | Сервисы обучения и API, общий том для модели |
 | `api/` | Сервис FastAPI |
 | `tests/` | Тесты подготовки данных, модели и API |
 | `.github/workflows/` | Автоматические проверки GitHub Actions |
@@ -88,6 +89,38 @@ docker compose ps -a train
 ```powershell
 docker compose run --rm --no-deps train python -c "from pathlib import Path; p = Path('/artifacts/model.pkl'); assert p.is_file() and p.stat().st_size > 0; print(p)"
 ```
+
+### Запуск обучения и API
+
+Выполните из корня проекта с настроенным локальным `.env`:
+
+```powershell
+docker compose up --build
+```
+
+Compose запускает `train` и ждёт завершения с кодом `0`. Затем `api` загружает `/artifacts/model.pkl` при старте. Том `model_artifacts` подключён к API в режиме чтения. Образ API использует образ обучения как основу, поэтому Pipeline загружается с теми же версиями Python и библиотек.
+
+Когда API запустится, откройте второе окно PowerShell и отправьте запрос:
+
+```powershell
+$body = @{
+    latitude = 40.73
+    longitude = -73.99
+    accommodates = 2
+    bathrooms = 1
+    bedrooms = 1
+    beds = 1
+    minimum_nights = 2
+    neighbourhood_cleansed = "Manhattan"
+    property_type = "Entire rental unit"
+    room_type = "Entire home/apt"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/predict" -Method Post `
+    -ContentType "application/json" -Body $body
+```
+
+Ответ содержит числовое поле `prediction`. Передавайте все десять полей с признаками. Для пропущенного значения используйте JSON `null`, в PowerShell это `$null`. Схема запроса доступна по адресу `http://127.0.0.1:8000/docs`.
 
 ## Работа с ветками
 
