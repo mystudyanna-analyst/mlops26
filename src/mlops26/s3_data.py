@@ -1,3 +1,5 @@
+from os import environ
+
 import boto3
 import pandas as pd
 from dotenv import dotenv_values
@@ -13,9 +15,10 @@ REQUIRED_COLUMNS = {"listing_id", "price"}
 
 def load_listings(nrows=None):
     settings = dotenv_values(".env")
+    settings.update(environ)
     missing_settings = [name for name in REQUIRED_SETTINGS if not settings.get(name)]
     if missing_settings:
-        raise ValueError(f"В .env отсутствуют параметры: {', '.join(missing_settings)}")
+        raise ValueError(f"Не заданы параметры S3: {', '.join(missing_settings)}")
 
     s3 = boto3.client(
         "s3",
