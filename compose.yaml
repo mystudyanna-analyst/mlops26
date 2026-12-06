@@ -1,0 +1,13 @@
+services:
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    env_file:
+      - .env
+    volumes:
+      - model_artifacts:/artifacts
+    restart: "no"
+
+volumes:
+  model_artifacts:
