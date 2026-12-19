@@ -1,0 +1,7 @@
+-r requirements.txt
+numpy==2.3.5
+pandas==2.3.3
+scikit-learn==1.8.0
+mlflow==3.18.0
+ipykernel==7.3.0
+jupyterlab>=4,<5

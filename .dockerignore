@@ -10,3 +10,9 @@ venv
 **/model.pkl
 artifacts
 data
+
+# MLflow
+.venv-mlflow/
+mlruns/
+mlflow.db*
+mlartifacts/
