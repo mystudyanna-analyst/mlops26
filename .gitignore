@@ -34,3 +34,9 @@ model.pkl
 *~
 .DS_Store
 Thumbs.db
+
+# MLflow
+.venv-mlflow/
+mlruns/
+mlflow.db*
+mlartifacts/

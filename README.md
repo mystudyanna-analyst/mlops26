@@ -4,7 +4,7 @@
 
 ## Данные
 
-Подготовленный CSV хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/train.csv`. Целевая переменная — `price` (цена предложения). Выборки для обучения и оценки разделяются по `listing_id`, чтобы одно объявление не попало в обе выборки.
+Подготовленный CSV хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/listings.csv`. Целевая переменная — `price` (цена предложения). Выборки для обучения и оценки разделяются по `listing_id`, чтобы одно объявление не попало в обе выборки.
 
 Рабочий процесс: чтение CSV → очистка и разделение выборок → обучение и оценка sklearn Pipeline → сохранение `model.pkl` → передача модели через Docker volume в FastAPI → прогноз через `POST /predict`.
 
@@ -16,6 +16,8 @@
 | `.gitignore` | Исключения для локальных файлов |
 | `.dockerignore` | Исключения из контекста сборки Docker |
 | `.env.example` | Шаблон параметров подключения к S3 |
+| `03_mlflow.ipynb` | Сравнение трёх вариантов RandomForestRegressor в MLflow |
+| `requirements-mlflow.txt` | Зависимости для запуска ноутбука |
 | `src/mlops26/` | Загрузка данных, подготовка признаков и обучение модели |
 | `Dockerfile.train` | Образ для пакетного обучения |
 | `Dockerfile.api` | Образ FastAPI с теми же версиями библиотек для Pipeline |
@@ -55,7 +57,7 @@ cp .env.example .env
 | --- | --- |
 | `S3_ENDPOINT_URL` | `https://storage.yandexcloud.net` |
 | `S3_BUCKET` | `mlops26-course-bucket` |
-| `S3_KEY` | `prepared/train.csv` |
+| `S3_KEY` | `prepared/listings.csv` |
 | `AWS_DEFAULT_REGION` | `ru-central1` |
 | `AWS_ACCESS_KEY_ID` | Идентификатор ключа доступа для чтения объекта |
 | `AWS_SECRET_ACCESS_KEY` | Секретный ключ доступа |
@@ -127,6 +129,24 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/predict" -Method Post `
 В журналах видны сохранение `model.pkl`, запуск API и ответ `200 OK` на `POST /predict`.
 
 ![Журналы обучения и успешного запроса POST /predict в Docker Desktop](https://github.com/user-attachments/assets/41c634f6-4c17-4c5f-874e-89011daad014)
+
+## Эксперименты в MLflow
+
+В [03_mlflow.ipynb](03_mlflow.ipynb) сохранены результаты трёх запусков RandomForestRegressor. Базовая модель из ДЗ1 содержит 100 деревьев, минимальный размер листа равен 4. В двух других запусках по отдельности меняются число деревьев и минимальный размер листа.
+
+Для повторного расчёта настройте `.env` по инструкции выше. Проверьте, что `S3_KEY=prepared/listings.csv`. Если уже есть выгрузка этого объекта, её можно поместить в `data/listings.csv`. При наличии локального файла ноутбук читает его без обращения к S3.
+
+Команды для отдельного окружения в PowerShell из корня проекта (Python 3.14):
+
+```powershell
+py -3.14 -m venv .venv-mlflow
+.\.venv-mlflow\Scripts\python.exe -m pip install -r requirements-mlflow.txt
+.\.venv-mlflow\Scripts\python.exe -m jupyterlab 03_mlflow.ipynb
+```
+
+Выполните все ячейки сверху вниз. Ноутбук заново обучает Pipeline, поэтому предварительно запускать Docker и ноутбуки ДЗ1 не требуется. Метрики и параметры сохраняются в `mlflow.db`, а Pipeline каждого запуска — в `mlruns/`. В итоговую таблицу попадают только три запуска текущего расчёта.
+
+Для выбора параметров используется средняя MAE на пяти групповых разбиениях train. На test рассчитываются MAE, RMSE и R². Все снимки одного объявления попадают в одну выборку.
 
 ## Работа с ветками
 
