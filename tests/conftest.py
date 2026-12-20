@@ -8,7 +8,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.pipeline import Pipeline
 
 from api import main as api
-from src.mlops26.train import RANDOM_STATE, build_preprocessor
+from src.mlops26.train import RANDOM_STATE, build_preprocessor, log_price_model
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def features(listings):
 @pytest.fixture
 def fitted_pipeline(features, listings):
     model = RandomForestRegressor(n_estimators=5, random_state=RANDOM_STATE)
-    pipeline = Pipeline([("preprocessing", build_preprocessor(features)), ("model", model)])
+    pipeline = Pipeline([("preprocessing", build_preprocessor(features)), ("model", log_price_model(model))])
     return pipeline.fit(features, listings["price"])
 
 
