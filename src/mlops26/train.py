@@ -84,8 +84,7 @@ def compare_models(features, target, groups):
     return best_name, best_pipeline
 
 
-def main():
-    listings = load_listings()
+def split_data(listings):
     groups = listings["listing_id"]
     target = listings["price"]
     features = listings.drop(columns=["listing_id", "price", "snapshot_date"], errors="ignore")
@@ -101,6 +100,12 @@ def main():
     train_target, test_target = target.iloc[train_indices], target.iloc[test_indices]
     train_groups = groups.iloc[train_indices]
 
+    return train_features, test_features, train_target, test_target, train_groups
+
+
+def main():
+    listings = load_listings()
+    train_features, test_features, train_target, test_target, train_groups = split_data(listings)
     name, model = compare_models(train_features, train_target, train_groups)
     model.fit(train_features, train_target)
     predictions = model.predict(test_features)
