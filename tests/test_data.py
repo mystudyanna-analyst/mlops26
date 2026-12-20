@@ -48,3 +48,20 @@ def test_groups_do_not_overlap(listings):
     pd.testing.assert_series_equal(train_groups, listings.loc[X_train.index, "listing_id"])
     assert set(train_groups).isdisjoint(test_groups)
     assert sorted([*X_train.index, *X_test.index]) == list(listings.index)
+
+
+def test_only_exact_duplicates_are_removed(listings):
+    from src.mlops26.train import prepare_listings
+
+    changed = listings.iloc[[0]].assign(price=1234)
+    expected = pd.concat([listings, changed], ignore_index=True)
+    raw = pd.concat([expected, listings.iloc[[0]]], ignore_index=True)
+    pd.testing.assert_frame_equal(prepare_listings(raw), expected)
+    train, test, *_ = split_data(raw)
+    assert len(train) + len(test) == len(expected)
+
+
+@pytest.mark.parametrize("price", [0, -1, float("inf"), float("nan")])
+def test_invalid_price(listings, price):
+    with pytest.raises(ValueError, match="price"):
+        split_data(listings.assign(price=price))

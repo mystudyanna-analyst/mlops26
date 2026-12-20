@@ -1,7 +1,8 @@
 import pickle
 from pathlib import Path
 
-from sklearn.compose import ColumnTransformer
+import numpy as np
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
@@ -42,6 +43,18 @@ def build_preprocessor(features):
     )
 
 
+def prepare_listings(listings):
+    # Сравниваем все столбцы, включая дату наблюдения и цену.
+    clean = listings.drop_duplicates()
+    if not (np.isfinite(clean["price"]) & (clean["price"] > 0)).all():
+        raise ValueError("Для логарифма нужны конечные положительные значения price.")
+    return clean
+
+
+def log_price_model(estimator):
+    return TransformedTargetRegressor(regressor=estimator, func=np.log, inverse_func=np.exp)
+
+
 def compare_models(features, target, groups):
     fold_count = min(5, groups.nunique())
     if fold_count < 2:
@@ -70,7 +83,7 @@ def compare_models(features, target, groups):
     print(f"Сравнение моделей на train, GroupKFold ({fold_count} фолдов)")
     results = []
     for name, estimator in estimators.items():
-        pipeline = Pipeline([("preprocessing", preprocessor), ("model", estimator)])
+        pipeline = Pipeline([("preprocessing", preprocessor), ("model", log_price_model(estimator))])
         scores = cross_validate(
             pipeline, features, target, cv=folds, scoring=SCORING, error_score="raise"
         )
@@ -85,6 +98,7 @@ def compare_models(features, target, groups):
 
 
 def split_data(listings):
+    listings = prepare_listings(listings)
     groups = listings["listing_id"]
     target = listings["price"]
     features = listings.drop(columns=["listing_id", "price", "snapshot_date"], errors="ignore")

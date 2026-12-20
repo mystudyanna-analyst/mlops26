@@ -38,3 +38,13 @@ def test_pickle_preserves_predictions(model_path, fitted_pipeline, features):
     with model_path.open("rb") as file:
         restored = pickle.load(file)
     np.testing.assert_array_equal(restored.predict(features), fitted_pipeline.predict(features))
+
+
+def test_log_price_roundtrip():
+    from sklearn.dummy import DummyRegressor
+    from src.mlops26.train import log_price_model
+
+    X = np.array([[1], [2]])
+    model = log_price_model(DummyRegressor()).fit(X, [10, 40])
+    np.testing.assert_allclose(model.regressor_.predict(X), np.log(20))
+    np.testing.assert_allclose(model.predict(X), 20)
