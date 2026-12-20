@@ -27,12 +27,33 @@ def test_read_csv(s3, listings):
     pd.testing.assert_frame_equal(result, listings, check_like=True)
 
 
-@pytest.mark.parametrize("column", ["listing_id", "price"])
+@pytest.mark.parametrize("column", sorted(s3_data.REQUIRED_COLUMNS))
 def test_missing_column(s3, listings, column):
     csv = listings.drop(columns=column).to_csv(index=False)
     s3.get_object.return_value = {"Body": BytesIO(csv.encode())}
     with pytest.raises(ValueError, match=column):
         s3_data.load_listings()
+
+
+def test_extra_column(s3, listings):
+    raw = listings.assign(price_copy=listings["price"])
+    body = BytesIO(raw.to_csv(index=False).encode())
+    s3.get_object.return_value = {"Body": body}
+    with pytest.raises(ValueError, match="price_copy"):
+        s3_data.load_listings(nrows=0)
+    with pytest.raises(ValueError, match="price_copy"):
+        split_data(raw)
+
+
+def test_missing_snapshot_date(listings):
+    with pytest.raises(ValueError, match="snapshot_date"):
+        split_data(listings.drop(columns="snapshot_date"))
+
+
+def test_repeated_column(listings):
+    raw = pd.concat([listings, listings[["beds"]]], axis=1)
+    with pytest.raises(ValueError, match="повторяются"):
+        split_data(raw)
 
 
 def test_feature_columns(listings, features):

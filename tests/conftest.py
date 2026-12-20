@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.pipeline import Pipeline
 
 from api import main as api
@@ -38,9 +38,15 @@ def features(listings):
     return listings.drop(columns=["listing_id", "snapshot_date", "price"])
 
 
-@pytest.fixture
-def fitted_pipeline(features, listings):
-    model = RandomForestRegressor(n_estimators=5, random_state=RANDOM_STATE)
+@pytest.fixture(params=["rf", "hgb"])
+def fitted_pipeline(request, features, listings):
+    if request.param == "hgb":
+        # Для десяти строк в фикстуре уменьшаем минимальный размер листа.
+        model = HistGradientBoostingRegressor(
+            max_iter=10, min_samples_leaf=2, early_stopping=False, random_state=RANDOM_STATE
+        )
+    else:
+        model = RandomForestRegressor(n_estimators=5, random_state=RANDOM_STATE)
     pipeline = Pipeline([("preprocessing", build_preprocessor(features)), ("model", log_price_model(model))])
     return pipeline.fit(features, listings["price"])
 
