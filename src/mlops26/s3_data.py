@@ -10,7 +10,26 @@ REQUIRED_SETTINGS = (
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
 )
-REQUIRED_COLUMNS = {"listing_id", "price"}
+FEATURE_COLUMNS = {
+    "latitude", "longitude", "accommodates", "bathrooms", "bedrooms", "beds",
+    "minimum_nights", "neighbourhood_cleansed", "property_type", "room_type",
+}
+REQUIRED_COLUMNS = FEATURE_COLUMNS | {"listing_id", "snapshot_date", "price"}
+
+
+def validate_columns(listings):
+    columns = set(listings.columns)
+    missing = REQUIRED_COLUMNS - columns
+    extra = columns - REQUIRED_COLUMNS
+    errors = []
+    if missing:
+        errors.append("Нет столбцов: " + ", ".join(sorted(missing)))
+    if extra:
+        errors.append("Лишние столбцы: " + ", ".join(sorted(extra)))
+    if listings.columns.has_duplicates:
+        errors.append("Имена столбцов повторяются")
+    if errors:
+        raise ValueError(". ".join(errors))
 
 
 def load_listings(nrows=None):
@@ -32,17 +51,11 @@ def load_listings(nrows=None):
     with response["Body"] as body:
         listings = pd.read_csv(body, nrows=nrows)
 
-    missing_columns = REQUIRED_COLUMNS.difference(listings.columns)
-    if missing_columns:
-        raise ValueError(
-            f"Нет столбцов: {', '.join(sorted(missing_columns))}. "
-            f"Столбцы CSV: {', '.join(listings.columns)}"
-        )
-
+    validate_columns(listings)
     return listings
 
 
 if __name__ == "__main__":
     header = load_listings(nrows=0)
-    print("Обязательные столбцы найдены: listing_id, price")
+    print("Схема CSV проверена")
     print("Столбцы CSV:", ", ".join(header.columns))
