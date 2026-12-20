@@ -13,9 +13,9 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 if __package__:
-    from .s3_data import load_listings
+    from .s3_data import load_listings, validate_columns
 else:
-    from s3_data import load_listings
+    from s3_data import load_listings, validate_columns
 
 
 RANDOM_STATE = 42
@@ -44,6 +44,7 @@ def build_preprocessor(features):
 
 
 def prepare_listings(listings):
+    validate_columns(listings)
     # Сравниваем все столбцы, включая дату наблюдения и цену.
     clean = listings.drop_duplicates()
     if not (np.isfinite(clean["price"]) & (clean["price"] > 0)).all():
@@ -101,7 +102,7 @@ def split_data(listings):
     listings = prepare_listings(listings)
     groups = listings["listing_id"]
     target = listings["price"]
-    features = listings.drop(columns=["listing_id", "price", "snapshot_date"], errors="ignore")
+    features = listings.drop(columns=["listing_id", "price", "snapshot_date"])
     if groups.isna().any() or target.isna().any():
         raise ValueError("Столбцы listing_id и price должны быть заполнены.")
 

@@ -2,6 +2,13 @@ import math
 
 import pytest
 
+from api.main import ListingFeatures
+from src.mlops26.s3_data import FEATURE_COLUMNS
+
+
+def test_api_fields_match_training_features():
+    assert set(ListingFeatures.model_fields) == FEATURE_COLUMNS
+
 
 def test_predict(client, features):
     row = features.iloc[0].to_dict()

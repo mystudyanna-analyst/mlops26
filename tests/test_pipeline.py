@@ -31,6 +31,8 @@ def test_unknown_category(fitted_pipeline, features):
 def test_one_prediction_per_row(fitted_pipeline, features):
     prediction = fitted_pipeline.predict(features)
     assert prediction.shape == (len(features),)
+    assert np.all(prediction > 0)
+    assert np.ptp(prediction) > 0
     assert np.isfinite(prediction).all()
 
 
