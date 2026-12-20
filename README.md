@@ -1,80 +1,78 @@
-# Стоимость аренды жилья в Лондоне
+# Обучение и запуск модели прогноза стоимости аренды в Лондоне
 
-На данных Inside Airbnb я обучила модель прогнозировать цену аренды по району, типу жилья, числу спальных мест и другим характеристикам. Целевая переменная `price` — цена в объявлении.
+Задача проекта — автоматизировать обучение модели на данных Inside Airbnb и получение прогнозов через API. После настройки доступа к S3 весь процесс запускается одной командой Docker Compose. Выполнять ноутбуки и вручную переносить модель в контейнер не требуется.
 
-В данных за март, июнь и сентябрь 2026 года одни и те же объявления встречались несколько раз. Я удалила 960 полных дубликатов, а записи за разные даты сохранила. Осталось 19 191 наблюдение по 8 986 объявлениям. Выборку разделила по `listing_id`, чтобы все записи об одной квартире попадали либо в обучение, либо в тест.
+После сравнения четырёх моделей обработка признаков и выбранная модель были сохранены в одном sklearn Pipeline. Обучение и FastAPI вынесены в отдельные контейнеры. Для учёта экспериментов подключён MLflow, для проверки изменений — GitHub Actions, для анализа прогнозов — Streamlit.
+
+## Структура репозитория
+
+- [01_training.ipynb](01_training.ipynb) — подготовка данных и сравнение моделей.
+- [02_pipeline.ipynb](02_pipeline.ipynb) — сохранение Pipeline и проверка прогнозов после загрузки.
+- [03_mlflow.ipynb](03_mlflow.ipynb) — параметры и результаты восьми запусков.
+- [src/mlops26](src/mlops26/) — чтение CSV из S3, проверка столбцов и обучение.
+- [api/main.py](api/main.py) — обработка запросов `POST /predict`.
+- [Dockerfile.train](Dockerfile.train), [Dockerfile.api](Dockerfile.api) и [compose.yaml](compose.yaml) — сборка и запуск контейнеров.
+- [tests](tests/) и [tests.yml](.github/workflows/tests.yml) — тесты и их запуск в GitHub Actions.
+- [streamlit_app](streamlit_app/) — приложение, скрипт выгрузки и примеры прогнозов.
 
 ## Результаты
 
-В [01_training.ipynb](01_training.ipynb) я сравнила четыре модели по средней абсолютной ошибке на пяти фолдах GroupKFold. Модели обучала на логарифме цены, а ошибки считала в исходной шкале. Лучший результат у HistGradientBoostingRegressor — MAE 88,495 против 147,123 у прогноза по медиане.
+После удаления 960 полных дубликатов осталось 19 191 наблюдение по 8 986 объявлениям. Данные разделены по `listing_id`, чтобы одно объявление за разные даты не попало одновременно в обучение и тест. Из-за большого разброса цен при обучении использовался натуральный логарифм цены (`price`). Перед расчётом метрик и выдачей ответа API прогноз переводится в исходную шкалу.
 
-На 3 892 строках тестовой выборки MAE составила 90,771, RMSE — 345,475, R² — 0,242. Особенно часто модель недооценивала дорогое жильё. В 70 из 74 случаев с ценой от 1 000 прогноз оказался ниже цены в объявлении. На эти 74 наблюдения пришлось 91,2% суммы квадратов ошибок.
+Для сравнения моделей использованы средние значения метрик на пяти фолдах GroupKFold с группировкой по объявлениям.
 
-В [MLflow](03_mlflow.ipynb) я проверила ещё несколько вариантов случайного леса и бустинга. По кросс-валидации лучший результат дала L2-регуляризация. На тесте MAE снизилась всего на 0,08%, а RMSE выросла, поэтому в API я оставила исходную модель.
+| Модель | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| DummyRegressor (медиана) | 147,123 | 426,975 | −0,039 |
+| Ridge | 96,160 | 385,505 | 0,196 |
+| RandomForestRegressor | 90,771 | 373,837 | 0,254 |
+| HistGradientBoostingRegressor | 88,495 | 371,935 | 0,268 |
 
-В июне ошибка была выше, чем в марте и сентябре. Я повторила расчёт для 815 объявлений, которые есть во всех трёх выгрузках. На одних и тех же объектах MAE в июне тоже оказалась выше — 104,77 против 88,37 в марте и 86,21 в сентябре. Трёх дат мало, чтобы судить о сезонности.
+По минимальной MAE выбран HistGradientBoostingRegressor. На тестовой выборке MAE составила 90,771, RMSE — 345,475, R² — 0,242.
 
-## Запуск
+После сохранения и загрузки Pipeline прогнозы совпали для всех 3 892 строк теста. При повторном обучении в Docker на Python 3.12 была выбрана та же модель, что и в ноутбуке на Python 3.14. Значения всех трёх метрик совпали до третьего знака после запятой.
 
-Команды для PowerShell и Python 3.14. После клонирования выполняйте их из корня проекта.
+Из восьми вариантов, зарегистрированных в MLflow, наименьшую MAE на кросс-валидации показал бустинг с L2-регуляризацией. На тесте MAE снизилась всего на 0,08%, а RMSE выросла. Для API сохранена базовая конфигурация бустинга.
+
+## Установка и запуск
+
+Команды приведены для PowerShell и Python 3.14. После клонирования все команды выполняются из корня проекта. После `cd mlops26` можно сразу перейти к [запуску Streamlit](#streamlit) с готовыми примерами.
 
 ```powershell
 git clone https://github.com/mystudyanna-analyst/mlops26.git
 cd mlops26
 ```
 
-Чтобы посмотреть прогнозы в [Streamlit](streamlit_app/app.py), достаточно [готовых CSV](streamlit_app/data/). Доступ к S3 и запуск Docker не нужны.
+Для Docker достаточно создать и заполнить файл `.env`. Если он уже настроен, пропустите копирование шаблона.
 
 ```powershell
-py -3.14 -m venv streamlit_app/.venv
-.\streamlit_app\.venv\Scripts\python.exe -m pip install -r requirements-streamlit.txt
-.\run_streamlit.cmd
+Copy-Item .env.example .env
 ```
 
-В окружении с установленными зависимостями приложение также запускается командой `python -m streamlit run streamlit_app/app.py`.
+Файл `s3://mlops26-course-bucket/prepared/listings.csv` хранится в Yandex Object Storage. В [шаблоне](.env.example) уже указаны `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_KEY` и `AWS_DEFAULT_REGION`. В локальном `.env` укажите `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` с доступом на чтение.
 
-В приложении можно выбрать две даты или загрузить два своих CSV в UTF-8. Для сравнения прогнозов нужен столбец `prediction`, для расчёта ошибок — ещё и `actual_price` или `price`. Фильтры используют `room_type` и `object_id`.
-
-Для обучения установите зависимости и создайте файл настроек.
+Для локального запуска ноутбуков установите зависимости, проверьте доступ к S3 и откройте JupyterLab.
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt jupyterlab
-Copy-Item .env.example .env
-```
-
-Исходный файл хранится в Yandex Object Storage по адресу `s3://mlops26-course-bucket/prepared/listings.csv`. В [шаблоне](.env.example) уже указаны `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_KEY` и `AWS_DEFAULT_REGION`. В локальном `.env` заполните `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY`.
-
-Первая команда проверяет доступ к S3 и столбцы CSV, вторая открывает JupyterLab.
-
-```powershell
 .\.venv\Scripts\python.exe .\src\mlops26\s3_data.py
 .\.venv\Scripts\python.exe -m jupyterlab
 ```
 
-Все ноутбуки читают `data/listings.csv`, если он есть, иначе [загружают данные из S3](src/mlops26/s3_data.py). В каждом ноутбуке выполняйте ячейки сверху вниз. [02_pipeline.ipynb](02_pipeline.ipynb) заново обучает модель, сохраняет обработку признаков и модель в `model.pkl` и проверяет совпадение прогнозов после загрузки.
+Ноутбуки выполняются независимо друг от друга, ячейки — сверху вниз. При наличии `data/listings.csv` используется локальная копия, иначе данные загружаются из S3 через `boto3`.
 
-Чтобы заново подготовить примеры для Streamlit, сначала сохраните исходный CSV, если его ещё нет.
-
-```powershell
-.\.venv\Scripts\python.exe -c "from pathlib import Path; from src.mlops26.s3_data import load_listings; Path('data').mkdir(exist_ok=True); load_listings().to_csv('data/listings.csv', index=False, mode='x')"
-```
-
-Затем выполните `02_pipeline.ipynb` на этой копии и [выгрузите прогнозы](streamlit_app/export_predictions.py).
-
-```powershell
-.\.venv\Scripts\python.exe -m streamlit_app.export_predictions --csv data/listings.csv --model model.pkl
-```
-
-Для запуска [обучения](src/mlops26/train.py) и [API](api/main.py) в Docker нужны заполненный `.env` и Docker Compose. Контейнер `train` всегда читает данные из S3. После успешного обучения `api` загружает `model.pkl` из общего тома [model_artifacts](compose.yaml).
+## Docker и API
 
 ```powershell
 docker compose up --build
 ```
 
-Для запуска только обучения используйте `docker compose up --build --exit-code-from train train`.
+Сервис `train` загружает данные из S3, сравнивает модели и сохраняет выбранный Pipeline в `/artifacts/model.pkl`. После завершения обучения с кодом 0 запускается `api`. Он читает модель из общего тома `model_artifacts` без повторного обучения.
 
-Пример запроса для квартиры в Вестминстере. Выполните его во втором окне PowerShell после запуска API.
+Для запуска только обучения используется `docker compose up --build --exit-code-from train train`.
+
+Пример запроса для квартиры в Вестминстере. После запуска API команду можно выполнить во втором окне PowerShell.
 
 ```powershell
 $body = @{
@@ -94,9 +92,11 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/predict" -Method Post `
     -ContentType "application/json" -Body $body
 ```
 
-Для этого запроса [Swagger UI](http://127.0.0.1:8000/docs) вернул [ответ](https://github.com/user-attachments/assets/9aeea27b-223c-43c4-ae0e-e9e80410bf7a) `{"prediction": 291.6241176922226}`. В ноутбуке для той же квартиры получилось 291,62.
+[Ответ API](https://github.com/user-attachments/assets/9aeea27b-223c-43c4-ae0e-e9e80410bf7a) — `{"prediction": 291.6241176922226}`. В ноутбуке для той же квартиры получено 291,62. Запрос можно повторить в [Swagger UI](http://127.0.0.1:8000/docs).
 
-Для повторения восьми экспериментов в [03_mlflow.ipynb](03_mlflow.ipynb) создайте отдельное окружение.
+## MLflow и тесты
+
+Для повторения экспериментов используется отдельное окружение.
 
 ```powershell
 py -3.14 -m venv .venv-mlflow
@@ -104,16 +104,42 @@ py -3.14 -m venv .venv-mlflow
 .\.venv-mlflow\Scripts\python.exe -m jupyterlab 03_mlflow.ipynb
 ```
 
-Ноутбук сохраняет параметры и метрики в `mlflow.db`, а модели — в `mlruns/`. Результаты есть в самом ноутбуке. Для просмотра в [MLflow UI](http://127.0.0.1:5000) запустите сервер в отдельном окне.
+После выполнения всех ячеек параметры и метрики сохраняются в `mlflow.db`, а обученные модели — в `mlruns/`. Результаты доступны в ноутбуке. Для просмотра в [MLflow UI](http://127.0.0.1:5000) запустите сервер в отдельном окне.
 
 ```powershell
 .\.venv-mlflow\Scripts\mlflow.exe ui --backend-store-uri sqlite:///mlflow.db
 ```
 
-[Тесты](tests/) проверяют подготовку данных, Pipeline и `POST /predict` без доступа к S3 и Docker. [GitHub Actions](.github/workflows/tests.yml) запускает их при `push` и `pull_request`. Для локального запуска всех 40 тестов выполните команды ниже.
+При каждом `push` и `pull_request` [GitHub Actions](https://github.com/mystudyanna-analyst/mlops26/actions/workflows/tests.yml) проверяет подготовку данных, Pipeline и ответы API. Для тестов не нужны Docker, ключи S3 и обучение на полной выборке.
+
+Локально пройдены все 40 тестов. Для повторной проверки выполните команды ниже.
 
 ```powershell
 py -3.14 -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\venv\Scripts\python.exe -m pytest -q
+```
+
+## Streamlit
+
+```powershell
+py -3.14 -m venv streamlit_app/.venv
+.\streamlit_app\.venv\Scripts\python.exe -m pip install -r requirements-streamlit.txt
+.\run_streamlit.cmd
+```
+
+В окружении с установленными зависимостями также работает команда `python -m streamlit run streamlit_app/app.py`.
+
+В приложении можно сравнить распределения прогнозов за две даты. Для [готовых примеров](streamlit_app/data/) не нужны S3 и запущенный API. Для своих данных загрузите два CSV в UTF-8 со столбцом `prediction`. Для расчёта ошибок добавьте `actual_price` или `price`. Фильтры используют `room_type` и `object_id`.
+
+Для повторной выгрузки примеров нужна та же копия данных, что и для обучения. Если `data/listings.csv` ещё нет, сохраните исходный CSV из S3 в окружении для обучения.
+
+```powershell
+.\.venv\Scripts\python.exe -c "from pathlib import Path; from src.mlops26.s3_data import load_listings; Path('data').mkdir(exist_ok=True); load_listings().to_csv('data/listings.csv', index=False, mode='x')"
+```
+
+Выполните `02_pipeline.ipynb` на этой копии и запустите [скрипт экспорта](streamlit_app/export_predictions.py).
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit_app.export_predictions --csv data/listings.csv --model model.pkl
 ```
