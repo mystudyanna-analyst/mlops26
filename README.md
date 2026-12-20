@@ -321,7 +321,15 @@ py -3.14 -m venv streamlit_app/.venv
 
 ### Повторная подготовка примеров
 
-В окружении ДЗ1 выполните `02_pipeline.ipynb` и используйте тот же исходный CSV. Из корня проекта запустите
+Для обучения и экспорта используйте один и тот же CSV. Если `data/listings.csv` уже есть, пропустите загрузку. Иначе настройте `.env` для доступа к S3 и выполните из корня проекта в окружении ДЗ1
+
+```powershell
+python -c "from pathlib import Path; from src.mlops26.s3_data import load_listings; Path('data').mkdir(exist_ok=True); load_listings().to_csv('data/listings.csv', index=False, mode='x')"
+```
+
+Команда создаёт папку `data` при необходимости и сохраняет исходные данные до удаления дубликатов. Существующий файл не перезаписывается.
+
+Выполните `02_pipeline.ipynb` с этой локальной копией, чтобы получить `model.pkl`. Затем из корня проекта в том же окружении запустите
 
 ```powershell
 python -m streamlit_app.export_predictions --csv data/listings.csv --model model.pkl
